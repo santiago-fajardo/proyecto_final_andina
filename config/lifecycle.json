@@ -1,0 +1,3 @@
+{"rule":[{"action":{"type":"SetStorageClass","storageClass":"NEARLINE"},
+"condition":{"age":30,"matchesPrefix":["retail-landing/ventas/","retail-landing/ordenes/",
+"retail-landing/inventario/"]}}]}

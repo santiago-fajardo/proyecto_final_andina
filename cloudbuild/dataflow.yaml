@@ -1,0 +1,27 @@
+# CI/CD del ETL: instala Apache Beam y lanza el pipeline en Dataflow (el build espera a que el job termine)
+steps:
+  - name: python:3.12-slim
+    entrypoint: bash
+    args:
+      - -c
+      - |
+        set -euo pipefail
+        pip install --quiet "apache-beam[gcp]==2.77.0" setuptools build
+        cd pipeline
+        python main.py \
+          --entrada="gs://${_BUCKET}/retail-landing" \
+          --proyecto="$PROJECT_ID" \
+          --runner=DataflowRunner \
+          --project="$PROJECT_ID" \
+          --region="${_REGION}" \
+          --job_name="retail-etl-$$(date +%Y%m%d-%H%M%S)" \
+          --temp_location="gs://${_BUCKET}/temp" \
+          --staging_location="gs://${_BUCKET}/staging" \
+          --service_account_email="${_SA_DATAFLOW}" \
+          --machine_type=n1-standard-2 \
+          --num_workers=3 \
+          --max_num_workers=3 \
+          --setup_file=./setup.py
+timeout: 3600s
+options:
+  logging: CLOUD_LOGGING_ONLY

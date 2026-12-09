@@ -1,0 +1,110 @@
+{
+  "cadena": "Supermercados Andina (ficticia)",
+  "desde": "2023-01-01",
+  "hasta": "2026-11-30",
+  "dias": 1430,
+  "escala": 7.236,
+  "tamano_total_gb": 1.027,
+  "archivos_datos": 4249,
+  "ventas_csv": {
+    "filas_totales": 4400031,
+    "filas_invalidas_a_descartar": 52785,
+    "tipos_invalidos": {
+      "unidades_negativas": 5709,
+      "producto_inexistente": 5881,
+      "duplicado": 5896,
+      "tienda_vacia": 5865,
+      "monto_inconsistente": 5848,
+      "fecha_invalida": 5902,
+      "monto_no_numerico": 5945,
+      "unidades_vacias": 5770,
+      "fecha_fuera_de_rango": 5969
+    },
+    "duplicados_exactos": 5896,
+    "filas_validas_unicas": 4347246,
+    "filas_recuperables_que_requieren_transformacion": 351073,
+    "tipos_recuperables": {
+      "espacios_en_nombre_tienda": 70008,
+      "precio_con_decimales": 70550,
+      "medio_pago_alias": 70190,
+      "ciudad_mayuscula_sin_tilde": 69918,
+      "fecha_dd_mm_aaaa": 70407
+    },
+    "monto_valido_cop": 154975507200
+  },
+  "ordenes_json": {
+    "ordenes_totales": 523959,
+    "ordenes_invalidas": 6356,
+    "tipos_invalidos": {
+      "fecha_invalida": 1293,
+      "producto_inexistente": 1243,
+      "tienda_nula": 1277,
+      "sin_items": 1272,
+      "cantidad_negativa": 1271
+    },
+    "ordenes_validas": 517603,
+    "lineas_validas": 1232527,
+    "ordenes_recuperables_que_requieren_transformacion": 41956,
+    "tipos_recuperables": {
+      "precio_como_texto": 8339,
+      "cantidad_como_texto": 8321,
+      "fecha_sin_zona_horaria": 8544,
+      "delivery_fee_nulo": 8385,
+      "canal_en_mayusculas": 8367
+    },
+    "subtotal_valido_cop": 39559963900,
+    "ordenes_canceladas_validas": 20587,
+    "lineas_en_ordenes_canceladas": 48902,
+    "subtotal_en_ordenes_canceladas_cop": 1554304400
+  },
+  "inventario_json": {
+    "eventos_totales": 63965,
+    "eventos_invalidos": 771,
+    "tipos_invalidos": {
+      "stock_negativo": 260,
+      "producto_inexistente": 244,
+      "stock_nulo": 267
+    },
+    "eventos_validos": 63194,
+    "snapshots_semanales": 44184,
+    "reposiciones": 19781,
+    "dias_producto_tienda_con_quiebre_de_stock": 0
+  },
+  "referencias": {
+    "tiendas": 10,
+    "productos": 24,
+    "clientes": 149909,
+    "calendario": 1430
+  },
+  "filas_esperadas_fct_ventas": 5579773,
+  "filas_esperadas_fct_inventario": 63194,
+  "porcentaje_valido_ventas_y_ordenes": 98.92,
+  "por_anio": {
+    "2023_filas_validas": 1069609,
+    "2023_monto_cop": 33977002550,
+    "2024_filas_validas": 1334092,
+    "2024_monto_cop": 44931097500,
+    "2025_filas_validas": 1603044,
+    "2025_monto_cop": 56800912800,
+    "2026_filas_validas": 1573028,
+    "2026_monto_cop": 58826458250
+  },
+  "monto_valido_por_tienda_cop": {
+    "S001": 24211791700,
+    "S002": 22615637300,
+    "S003": 11369274500,
+    "S004": 27914954650,
+    "S005": 26286494500,
+    "S006": 22436115150,
+    "S007": 18592845250,
+    "S008": 20590794750,
+    "S009": 12570895400,
+    "S010": 7946667900
+  },
+  "reglas_de_validez": {
+    "ventas_csv": "store_id presente y existente; product_id existente; units entero > 0; total_amount numérico y = units*unit_price; fecha parseable (AAAA-MM-DD HH:MM:SS o DD/MM/AAAA HH:MM) dentro del rango; ticket_id no repetido",
+    "ordenes_json": "fulfillment_store no nulo; items no vacío; product_id existente; quantity > 0 (puede venir como texto); order_datetime parseable (con o sin zona horaria) dentro del rango",
+    "inventario_json": "product_id existente y stock_after no nulo y >= 0",
+    "recuperables": "se corrigen con transformación (normalizar ciudad/tienda/medio de pago/canal, convertir tipos y formatos de fecha, recalcular delivery_fee = 0 si subtotal >= 100000, si no 6900)"
+  }
+}

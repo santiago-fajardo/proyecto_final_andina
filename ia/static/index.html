@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Supermercados Andina · Asistente de ventas</title>
+<style>
+  :root { --bg:#0f172a; --panel:#1e293b; --linea:#334155; --txt:#e2e8f0; --sub:#94a3b8; --a:#38bdf8; --b:#f59e0b; --ok:#34d399; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: "Segoe UI", system-ui, sans-serif; background:var(--bg); color:var(--txt); }
+  header { display:flex; gap:16px; align-items:center; padding:16px 24px; border-bottom:1px solid var(--linea); }
+  header img { height:52px; }   /* el logo tiene texto blanco: va directo sobre fondo oscuro */
+  header h1 { font-size:20px; margin:0; } header p { margin:0; color:var(--sub); font-size:13px; }
+  main { max-width:1200px; margin:0 auto; padding:20px; display:grid; gap:18px; }
+  .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px; }
+  .card { background:var(--panel); border:1px solid var(--linea); border-radius:12px; padding:16px; min-width:0; }
+  .kpi b { display:block; font-size:22px; margin-top:6px; } .kpi span { color:var(--sub); font-size:12px; }
+  .dos { display:grid; grid-template-columns:repeat(auto-fit,minmax(360px,1fr)); gap:18px; }
+  h2 { font-size:15px; margin:0 0 10px; } svg { width:100%; height:auto; display:block; }
+  button { background:var(--a); color:#082f49; border:0; border-radius:8px; padding:10px 16px; font-weight:600; cursor:pointer; }
+  button:disabled { opacity:.5; cursor:wait; }
+  input { flex:1; min-width:0; background:#0b1220; border:1px solid var(--linea); color:var(--txt); border-radius:8px; padding:10px; font-size:14px; }
+  .fila { display:flex; gap:8px; } .chips { display:flex; flex-wrap:wrap; gap:6px; margin:10px 0; }
+  .chips button { background:transparent; color:var(--sub); border:1px solid var(--linea); font-weight:400; font-size:12px; padding:6px 10px; }
+  .meta { color:var(--sub); font-size:12px; margin-top:8px; }
+  pre { background:#0b1220; border-radius:8px; padding:10px; overflow:auto; font-size:12px; white-space:pre-wrap; }
+  .tabla { overflow:auto; max-height:320px; } table { border-collapse:collapse; width:100%; font-size:13px; }
+  td, th { border-bottom:1px solid var(--linea); padding:6px 8px; text-align:left; white-space:nowrap; }
+  .md h3 { font-size:14px; color:var(--a); margin:14px 0 4px; } .md ul, .md ol { margin:4px 0; padding-left:20px; }
+  .md p { margin:6px 0; line-height:1.5; } .md li { line-height:1.5; }
+  footer { color:var(--sub); font-size:12px; text-align:center; padding:16px; }
+</style>
+</head>
+<body>
+<header>
+  <img src="static/logo_andina.png" alt="Andina">
+  <div>
+    <h1>Supermercados Andina · Asistente de ventas con IA</h1>
+    <p>Cadena ficticia con datos sintéticos · enero 2023 a noviembre 2026</p>
+  </div>
+</header>
+<main>
+  <section class="kpis" id="kpis"><div class="card kpi"><span>Cargando indicadores…</span></div></section>
+  <section class="dos">
+    <div class="card"><h2>Ventas netas por mes (miles de millones COP)</h2><svg id="mensual" viewBox="0 0 560 260"></svg></div>
+    <div class="card"><h2>Ventas por tienda, ene-nov: <span style="color:var(--sub)">2025</span> vs <span style="color:var(--a)">2026</span></h2><svg id="tiendas" viewBox="0 0 560 300"></svg></div>
+  </section>
+
+  <section class="card">
+    <h2>Pregúntale a tus datos</h2>
+    <div class="fila">
+      <input id="pregunta" maxlength="500" placeholder="Ej.: ¿Qué tienda creció más en 2026?">
+      <button id="btnPreg">Preguntar</button>
+    </div>
+    <div class="chips" id="chips"></div>
+    <div id="respuesta"></div>
+  </section>
+
+  <section class="dos">
+    <div class="card">
+      <h2>Resumen ejecutivo generado por IA</h2>
+      <button id="btnRes">Generar resumen</button>
+      <div id="resumen" class="md"></div>
+    </div>
+    <div class="card">
+      <h2>Último informe automático <span style="color:var(--sub)">(programado cada lunes)</span></h2>
+      <div id="informe" class="md"><p class="meta">Cargando…</p></div>
+    </div>
+  </section>
+</main>
+<footer>Cloud Storage → Dataflow → BigQuery → Cloud Run + Vertex AI (Gemini). El modelo redacta; los cálculos los hace BigQuery.</footer>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const num = (v, d = 0) => Number(v).toLocaleString("es-CO", {minimumFractionDigits:d, maximumFractionDigits:d});
+
+function md(texto) {
+  let html = "", lista = null;
+  const cerrar = () => { if (lista) { html += `</${lista}>`; lista = null; } };
+  const linea = s => esc(s).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
+  for (const l of String(texto).replace(/<!--[\s\S]*?-->/g, "").split("\n")) {
+    let m;
+    if ((m = l.match(/^#{1,4}\s+(.*)/))) { cerrar(); html += `<h3>${linea(m[1])}</h3>`; }
+    else if ((m = l.match(/^\s*[-*]\s+(.*)/))) { if (lista !== "ul") { cerrar(); html += "<ul>"; lista = "ul"; } html += `<li>${linea(m[1])}</li>`; }
+    else if ((m = l.match(/^\s*\d+\.\s+(.*)/))) { if (lista !== "ol") { cerrar(); html += "<ol>"; lista = "ol"; } html += `<li>${linea(m[1])}</li>`; }
+    else if (l.trim()) { cerrar(); html += `<p>${linea(l)}</p>`; }
+  }
+  cerrar();
+  return html;
+}
+
+async function api(ruta, cuerpo) {
+  const r = await fetch(ruta, cuerpo === undefined ? {} :
+    {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(cuerpo)});
+  const j = await r.json().catch(() => ({error:`HTTP ${r.status}`}));
+  if (!r.ok) throw new Error(j.error || `HTTP ${r.status}`);
+  return j;
+}
+
+function pintarKpis(k) {
+  const var26 = 100 * (k.ventas_2026 / k.ventas_2025 - 1);
+  const datos = [
+    ["Ventas netas (COP)", "$ " + num(k.ventas / 1e9, 1) + " mil M"],
+    ["Unidades vendidas", num(k.unidades)],
+    ["Margen estimado", num(100 * k.margen, 2) + " %"],
+    ["Crecimiento 2026 (ene-nov)", "+" + num(var26, 2) + " %"],
+    ["Ticket en tienda (por línea)", "$ " + num(k.ticket_tienda)],
+    ["Ticket online (por orden)", "$ " + num(k.ticket_online)],
+  ];
+  $("kpis").innerHTML = datos.map(([t, v]) => `<div class="card kpi"><span>${t}</span><b>${v}</b></div>`).join("");
+}
+
+function pintarMensual(filas) {
+  const W = 560, H = 260, m = {l:36, r:8, t:10, b:24};
+  const max = Math.max(...filas.map(f => f.ventas_netas));
+  const x = i => m.l + i * (W - m.l - m.r) / (filas.length - 1);
+  const y = v => H - m.b - v / max * (H - m.t - m.b);
+  let s = "";
+  for (let i = 0; i <= 4; i++) {
+    const v = max * i / 4;
+    s += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(v)}" y2="${y(v)}" stroke="#334155"/><text x="${m.l - 6}" y="${y(v) + 4}" fill="#94a3b8" font-size="10" text-anchor="end">${num(v / 1e9, 1)}</text>`;
+  }
+  filas.forEach((f, i) => { if (f.mes_inicio.slice(5, 7) === "01") s += `<text x="${x(i)}" y="${H - 6}" fill="#94a3b8" font-size="10">${f.mes_inicio.slice(0, 4)}</text>`; });
+  s += `<polyline fill="none" stroke="#38bdf8" stroke-width="2" points="${filas.map((f, i) => x(i) + "," + y(f.ventas_netas)).join(" ")}"/>`;
+  s += filas.map((f, i) => `<circle cx="${x(i)}" cy="${y(f.ventas_netas)}" r="3" fill="#38bdf8"><title>${f.mes_inicio.slice(0, 7)}: $ ${num(f.ventas_netas / 1e6)} M</title></circle>`).join("");
+  $("mensual").innerHTML = s;
+}
+
+function pintarTiendas(filas) {
+  const max = Math.max(...filas.flatMap(f => [f.millones_2025, f.millones_2026]));
+  const alto = 300 / filas.length;
+  $("tiendas").innerHTML = filas.map((f, i) => {
+    const y = i * alto, w = v => v / max * 300;
+    return `<text x="150" y="${y + alto / 2 + 4}" fill="#e2e8f0" font-size="11" text-anchor="end">${esc(f.nombre.replace("Andina ", ""))}</text>
+      <rect x="158" y="${y + 4}" width="${w(f.millones_2025)}" height="${alto / 2 - 5}" fill="#64748b"/>
+      <rect x="158" y="${y + alto / 2}" width="${w(f.millones_2026)}" height="${alto / 2 - 5}" fill="#38bdf8"/>
+      <text x="${164 + w(f.millones_2026)}" y="${y + alto - 7}" fill="#94a3b8" font-size="10">${f.variacion_pct > 0 ? "+" : ""}${num(f.variacion_pct, 1)} %</text>`;
+  }).join("");
+}
+
+function tabla(filas) {
+  if (!filas.length) return "";
+  const cols = Object.keys(filas[0]);
+  const celda = v => typeof v === "number" ? num(v, Number.isInteger(v) ? 0 : 2) : esc(v);
+  return `<div class="tabla"><table><tr>${cols.map(c => `<th>${esc(c)}</th>`).join("")}</tr>` +
+    filas.slice(0, 50).map(f => `<tr>${cols.map(c => `<td>${celda(f[c])}</td>`).join("")}</tr>`).join("") + "</table></div>";
+}
+
+async function preguntar() {
+  const p = $("pregunta").value.trim();
+  if (!p) return;
+  $("btnPreg").disabled = true;
+  $("respuesta").innerHTML = '<p class="meta">Generando SQL, validándolo y consultando…</p>';
+  try {
+    const r = await api("api/preguntar", {pregunta:p});
+    $("respuesta").innerHTML = `<div class="md">${md(r.respuesta)}</div>${tabla(r.filas)}` +
+      (r.sql ? `<details><summary class="meta">Ver SQL generado</summary><pre>${esc(r.sql)}</pre></details>` : "") +
+      `<p class="meta">${esc(r.modelo)} · ${num(r.tokens || 0)} tokens` +
+      (r.bytes_estimados ? ` · ${num(r.bytes_estimados / 1e6)} MB analizados en BigQuery` : "") + "</p>";
+  } catch (e) { $("respuesta").innerHTML = `<p class="meta">Error: ${esc(e.message)}</p>`; }
+  $("btnPreg").disabled = false;
+}
+
+async function resumir() {
+  $("btnRes").disabled = true;
+  $("resumen").innerHTML = '<p class="meta">Calculando cifras en BigQuery y redactando con Gemini…</p>';
+  try {
+    const r = await api("api/resumen", {});
+    $("resumen").innerHTML = md(r.resumen) +
+      `<details><summary class="meta">Ver las cifras que recibió el modelo</summary><pre>${esc(JSON.stringify(r.datos_enviados, null, 1))}</pre></details>` +
+      `<p class="meta">${esc(r.modelo)} · ${num(r.tokens || 0)} tokens · ${num(r.segundos, 1)} s</p>`;
+  } catch (e) { $("resumen").innerHTML = `<p class="meta">Error: ${esc(e.message)}</p>`; }
+  $("btnRes").disabled = false;
+}
+
+const ejemplos = ["¿Qué tienda creció más en 2026 frente a 2025?", "Top 5 productos por unidades en Cali",
+  "¿Cuánto pesa el canal online cada año?", "¿Se vende más en quincena?", "Borra todas las ventas canceladas"];
+$("chips").innerHTML = ejemplos.map(e => `<button type="button">${e}</button>`).join("");
+$("chips").onclick = ev => { if (ev.target.tagName === "BUTTON") { $("pregunta").value = ev.target.textContent; preguntar(); } };
+$("btnPreg").onclick = preguntar;
+$("pregunta").onkeydown = ev => { if (ev.key === "Enter") preguntar(); };
+$("btnRes").onclick = resumir;
+
+api("api/tablero").then(r => { pintarKpis(r.kpis); pintarMensual(r.mensual); pintarTiendas(r.tiendas); })
+  .catch(e => $("kpis").innerHTML = `<div class="card kpi"><span>Error: ${esc(e.message)}</span></div>`);
+api("api/ultimo_informe").then(r => $("informe").innerHTML = r.nombre ? md(r.texto) + `<p class="meta">${esc(r.nombre)}</p>` : '<p class="meta">Aún no hay informes.</p>')
+  .catch(e => $("informe").innerHTML = `<p class="meta">Error: ${esc(e.message)}</p>`);
+</script>
+</body>
+</html>

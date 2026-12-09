@@ -1,0 +1,13 @@
+# Pruebas de seguridad de la IA, ejecutadas con la propia cuenta de la IA
+steps:
+  - name: python:3.12-slim
+    entrypoint: bash
+    args:
+      - -c
+      - |
+        set -euo pipefail
+        pip install --quiet -r ia/requirements.txt
+        PYTHONPATH=ia PROJECT_ID="$PROJECT_ID" MODELO="${_MODELO}" python pruebas/probar_barreras.py
+timeout: 900s
+options:
+  logging: CLOUD_LOGGING_ONLY

@@ -72,7 +72,42 @@ SELECT SUM(monto_neto) AS ventas, SUM(unidades_netas) AS unidades,
   SUM(IF(anio = 2026 AND mes <= 11, monto_neto, 0)) AS ventas_2026
 FROM vw_ventas_detalle
 """
-SQL_MENSUAL = "SELECT mes_inicio, ventas_netas FROM vw_kpi_mensual ORDER BY mes_inicio"
+
+# Tablero: dos consultas agregadas y el navegador filtra y suma (los filtros no vuelven a consultar BigQuery).
+SQL_CUBO = """
+SELECT FORMAT_DATE('%Y-%m', mes_inicio) AS mes, tienda, tipo_canal AS canal, producto, categoria,
+  SUM(unidades_netas) AS unidades, SUM(monto_neto) AS ventas, ROUND(SUM(margen_estimado)) AS margen
+FROM vw_ventas_detalle
+GROUP BY mes, tienda, canal, producto, categoria
+"""
+# Los documentos se cuentan aparte: una orden con varios productos no se puede sumar desde el cubo.
+SQL_DOCUMENTOS = """
+SELECT FORMAT_DATE('%Y-%m', mes_inicio) AS mes, tienda, tipo_canal AS canal,
+  COUNT(DISTINCT IF(estado != 'cancelada', documento_id, NULL)) AS documentos
+FROM vw_ventas_detalle
+GROUP BY mes, tienda, canal
+"""
+
+
+def cubo_tablero():
+    """Cifras del tablero en forma compacta: listas de valores y filas que apuntan a ellas."""
+    filas = consultar(SQL_CUBO)
+    docs = consultar(SQL_DOCUMENTOS)
+    meses = sorted({f["mes"] for f in filas})
+    tiendas = sorted({f["tienda"] for f in filas})
+    canales = sorted({f["canal"] for f in filas})
+    productos = sorted({(f["producto"], f["categoria"]) for f in filas})
+    im = {v: i for i, v in enumerate(meses)}
+    it = {v: i for i, v in enumerate(tiendas)}
+    ic = {v: i for i, v in enumerate(canales)}
+    ip = {v: i for i, v in enumerate(productos)}
+    return {
+        "meses": meses, "tiendas": tiendas, "canales": canales, "productos": productos,
+        "ventas": [[im[f["mes"]], it[f["tienda"]], ic[f["canal"]], ip[(f["producto"], f["categoria"])],
+                    f["unidades"], f["ventas"], f["margen"]] for f in filas],
+        "documentos": [[im[f["mes"]], it[f["tienda"]], ic[f["canal"]], f["documentos"]] for f in docs],
+    }
+
 
 
 def _comparativo(dimension):
@@ -276,8 +311,7 @@ def inicio():
 
 @app.get("/api/tablero")
 def api_tablero():
-    return jsonify({"kpis": consultar(SQL_KPIS)[0], "mensual": consultar(SQL_MENSUAL),
-                    "tiendas": consultar(_comparativo("tienda")), "modelo": MODELO})
+    return jsonify({**cubo_tablero(), "modelo": MODELO})
 
 
 @app.post("/api/resumen")

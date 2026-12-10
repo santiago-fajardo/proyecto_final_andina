@@ -272,6 +272,8 @@ Si se ejecuta el job varias veces, los registros pueden mostrar líneas repetida
 
 ## 8. Dashboard en Looker Studio (cómo recrearlo)
 
+> **Reemplazado (9 de diciembre de 2026):** el tablero ahora forma parte de la aplicación de Cloud Run (`ia/`). Esta sección queda solo como referencia.
+
 El dashboard **no vive en el repositorio**: es un informe de Looker Studio. Para reproducirlo sin acceso a la cuenta original hay dos caminos.
 
 **Camino A (recomendado, rápido): copia del informe.** Si el autor comparte el informe con tu cuenta: abre el informe → **Archivo → Hacer una copia** (o ⋮ → *Hacer una copia*). Looker pedirá elegir de nuevo las fuentes de datos → selecciona **tus** vistas `vw_ventas_detalle` y `vw_producto_lider_tienda` de **tu** proyecto. Los campos calculados y el diseño se conservan.

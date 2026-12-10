@@ -1,3 +1,22 @@
+# Cambios de la versión 5 (9 de diciembre de 2026)
+
+El tablero gerencial deja Looker Studio y pasa a la aplicación de Cloud Run, para poder modificarlo por código.
+
+## Tablero (`ia/`)
+- Filtros de periodo (desde, hasta) y tienda.
+- Página «Seguimiento»: indicadores, ventas por mes y por tienda, mezcla por canal, categorías y unidades por producto.
+- Página «2025 vs 2026»: variación, comparación por mes, tienda y categoría, y producto más vendido por tienda.
+- `/api/tablero` entrega cifras agregadas (dos consultas) y el navegador filtra sin volver a consultar BigQuery.
+
+## Diferencias con el tablero anterior
+- En la comparación solo aplica el filtro de tienda: el periodo queda fijo de enero a noviembre.
+- El ticket promedio se muestra separado por canal.
+
+## Mediciones y comprobaciones
+- Consultas del tablero: 356 y 357 MB, entre 0,9 y 1,4 s.
+- Sin filtros coinciden las cifras de control: 194.237.880.900 COP, 18.807.541 unidades, margen 24,38 %.
+- Desplegado en Cloud Run como revisión `andina-ia-00004-h9q`; la aplicación sigue siendo privada.
+
 # Cambios de la versión 4 (8 de diciembre de 2026)
 
 Se reprodujo el pipeline en otro proyecto de Google Cloud, se corrigieron problemas y se añadió IA generativa.

@@ -29,6 +29,16 @@
   .md h3 { font-size:14px; color:var(--a); margin:14px 0 4px; } .md ul, .md ol { margin:4px 0; padding-left:20px; }
   .md p { margin:6px 0; line-height:1.5; } .md li { line-height:1.5; }
   footer { color:var(--sub); font-size:12px; text-align:center; padding:16px; }
+  .filtros { display:flex; flex-wrap:wrap; gap:14px; align-items:end; }
+  .filtros label { display:grid; gap:4px; color:var(--sub); font-size:12px; }
+  select { background:#0b1220; border:1px solid var(--linea); color:var(--txt); border-radius:8px; padding:8px 10px; font-size:14px; }
+  select:disabled { opacity:.45; }
+  .pestanas { display:flex; gap:6px; margin-left:auto; }
+  .pestanas button { background:transparent; color:var(--sub); border:1px solid var(--linea); }
+  .pestanas button[aria-selected="true"] { background:var(--a); color:#082f49; border-color:var(--a); }
+  .pagina { display:grid; gap:18px; } .pagina[hidden] { display:none; }
+  .nota { color:var(--sub); font-size:12px; margin:0; }
+  .columna { display:grid; gap:18px; align-content:start; min-width:0; }
 </style>
 </head>
 <body>
@@ -40,11 +50,41 @@
   </div>
 </header>
 <main>
-  <section class="kpis" id="kpis"><div class="card kpi"><span>Cargando indicadores…</span></div></section>
-  <section class="dos">
-    <div class="card"><h2>Ventas netas por mes (miles de millones COP)</h2><svg id="mensual" viewBox="0 0 560 260"></svg></div>
-    <div class="card"><h2>Ventas por tienda, ene-nov: <span style="color:var(--sub)">2025</span> vs <span style="color:var(--a)">2026</span></h2><svg id="tiendas" viewBox="0 0 560 300"></svg></div>
+  <section class="card filtros">
+    <label>Desde<select id="desde" disabled></select></label>
+    <label>Hasta<select id="hasta" disabled></select></label>
+    <label>Tienda<select id="tienda" disabled></select></label>
+    <div class="pestanas" role="tablist">
+      <button type="button" role="tab" id="tab1" aria-selected="true">Seguimiento</button>
+      <button type="button" role="tab" id="tab2" aria-selected="false">2025 vs 2026</button>
+    </div>
   </section>
+  <p class="nota" id="nota">Cargando indicadores…</p>
+
+  <div class="pagina" id="pag1">
+    <section class="kpis" id="kpis"></section>
+    <section class="dos">
+      <div class="card"><h2>Ventas netas por mes (millones COP)</h2><svg id="mensual" viewBox="0 0 560 260"></svg></div>
+      <div class="card"><h2>Ventas netas por tienda (millones COP)</h2><svg id="porTienda"></svg></div>
+    </section>
+    <section class="dos">
+      <div class="card"><h2>Unidades vendidas por producto</h2><svg id="porProducto"></svg></div>
+      <div class="columna">
+        <div class="card"><h2>Mezcla por canal (millones COP)</h2><svg id="porCanal"></svg></div>
+        <div class="card"><h2>Ventas por categoría (millones COP)</h2><svg id="porCategoria"></svg></div>
+      </div>
+    </section>
+  </div>
+
+  <div class="pagina" id="pag2" hidden>
+    <section class="kpis" id="kpis2"></section>
+    <section class="card"><h2>Ventas por mes (millones COP): <span style="color:var(--sub)">2025</span> vs <span style="color:var(--a)">2026</span></h2><svg id="comparaMes" viewBox="0 0 1120 260"></svg></section>
+    <section class="dos">
+      <div class="card"><h2>Por tienda (millones COP) y variación: <span style="color:var(--sub)">2025</span> vs <span style="color:var(--a)">2026</span></h2><svg id="comparaTienda"></svg></div>
+      <div class="card"><h2>Por categoría (millones COP): <span style="color:var(--sub)">2025</span> vs <span style="color:var(--a)">2026</span></h2><svg id="comparaCategoria"></svg></div>
+    </section>
+    <section class="card"><h2>Producto más vendido por tienda (unidades, ene-nov 2026)</h2><div id="lider"></div></section>
+  </div>
 
   <section class="card">
     <h2>Pregúntale a tus datos</h2>
@@ -98,45 +138,168 @@ async function api(ruta, cuerpo) {
   return j;
 }
 
-function pintarKpis(k) {
-  const var26 = 100 * (k.ventas_2026 / k.ventas_2025 - 1);
-  const datos = [
-    ["Ventas netas (COP)", "$ " + num(k.ventas / 1e9, 1) + " mil M"],
-    ["Unidades vendidas", num(k.unidades)],
-    ["Margen estimado", num(100 * k.margen, 2) + " %"],
-    ["Crecimiento 2026 (ene-nov)", "+" + num(var26, 2) + " %"],
-    ["Ticket en tienda (por línea)", "$ " + num(k.ticket_tienda)],
-    ["Ticket online (por orden)", "$ " + num(k.ticket_online)],
-  ];
-  $("kpis").innerHTML = datos.map(([t, v]) => `<div class="card kpi"><span>${t}</span><b>${v}</b></div>`).join("");
+// ---------- Tablero: los datos llegan una vez y aquí se filtran y suman ----------
+let D = null;
+const MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+const nombreMes = m => MESES[+m.slice(5) - 1] + " " + m.slice(0, 4);
+const corto = t => t.replace("Andina ", "");
+const millones = v => num(v / 1e6, v < 1e8 ? 1 : 0);
+const pct = (v, d = 1) => (v > 0 ? "+" : "") + num(v, d) + " %";
+const suma = (filas, i) => filas.reduce((a, f) => a + f[i], 0);
+
+function agrupar(filas, clave, i) {
+  const g = new Map();
+  for (const f of filas) g.set(clave(f), (g.get(clave(f)) || 0) + f[i]);
+  return g;
 }
 
-function pintarMensual(filas) {
-  const W = 560, H = 260, m = {l:36, r:8, t:10, b:24};
-  const max = Math.max(...filas.map(f => f.ventas_netas));
-  const x = i => m.l + i * (W - m.l - m.r) / (filas.length - 1);
-  const y = v => H - m.b - v / max * (H - m.t - m.b);
+function tarjetas(id, datos) {
+  $(id).innerHTML = datos.map(([t, v]) => `<div class="card kpi"><span>${t}</span><b>${v}</b></div>`).join("");
+}
+
+// Barras horizontales; si hay "antes", dibuja la pareja gris (2025) y azul (2026).
+function barras(id, filas, formato) {
+  const alto = filas[0] && filas[0].antes !== undefined ? 30 : 22;
+  const svg = $(id), x0 = 170, ancho = 290;
+  const max = Math.max(1, ...filas.flatMap(f => [f.valor, f.antes || 0]));
+  const w = v => v / max * ancho;
+  svg.setAttribute("viewBox", `0 0 560 ${Math.max(1, filas.length) * alto + 4}`);
+  svg.innerHTML = filas.map((f, i) => {
+    const y = i * alto + 2, doble = f.antes !== undefined;
+    return `<text x="${x0 - 8}" y="${y + alto / 2 + 4}" fill="#e2e8f0" font-size="11" text-anchor="end">${esc(f.nombre)}</text>` +
+      (doble ? `<rect x="${x0}" y="${y + 3}" width="${w(f.antes)}" height="11" rx="2" fill="#64748b"><title>2025: ${formato(f.antes)}</title></rect>` : "") +
+      `<rect x="${x0}" y="${doble ? y + 16 : y + 4}" width="${w(f.valor)}" height="${doble ? 11 : alto - 8}" rx="2" fill="#38bdf8"><title>${esc(f.nombre)}: ${formato(f.valor)}</title></rect>` +
+      `<text x="${x0 + 6 + w(f.valor)}" y="${y + (doble ? 25 : alto / 2 + 4)}" fill="#94a3b8" font-size="10">${f.etiqueta ?? formato(f.valor)}</text>`;
+  }).join("");
+}
+
+function ejeY(W, m, y, max) {
   let s = "";
   for (let i = 0; i <= 4; i++) {
     const v = max * i / 4;
-    s += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(v)}" y2="${y(v)}" stroke="#334155"/><text x="${m.l - 6}" y="${y(v) + 4}" fill="#94a3b8" font-size="10" text-anchor="end">${num(v / 1e9, 1)}</text>`;
+    s += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(v)}" y2="${y(v)}" stroke="#334155"/><text x="${m.l - 6}" y="${y(v) + 4}" fill="#94a3b8" font-size="10" text-anchor="end">${num(v / 1e6)}</text>`;
   }
-  filas.forEach((f, i) => { if (f.mes_inicio.slice(5, 7) === "01") s += `<text x="${x(i)}" y="${H - 6}" fill="#94a3b8" font-size="10">${f.mes_inicio.slice(0, 4)}</text>`; });
-  s += `<polyline fill="none" stroke="#38bdf8" stroke-width="2" points="${filas.map((f, i) => x(i) + "," + y(f.ventas_netas)).join(" ")}"/>`;
-  s += filas.map((f, i) => `<circle cx="${x(i)}" cy="${y(f.ventas_netas)}" r="3" fill="#38bdf8"><title>${f.mes_inicio.slice(0, 7)}: $ ${num(f.ventas_netas / 1e6)} M</title></circle>`).join("");
+  return s;
+}
+
+function lineaMensual(meses, valores) {
+  const W = 560, H = 260, m = {l:44, r:12, t:10, b:24};
+  const max = Math.max(1, ...valores);
+  const x = i => meses.length < 2 ? (W + m.l) / 2 : m.l + i * (W - m.l - m.r) / (meses.length - 1);
+  const y = v => H - m.b - v / max * (H - m.t - m.b);
+  let s = ejeY(W, m, y, max);
+  const paso = Math.ceil(meses.length / 6);
+  meses.forEach((mes, i) => { if (i % paso === 0) s += `<text x="${x(i)}" y="${H - 6}" fill="#94a3b8" font-size="10" text-anchor="middle">${nombreMes(mes)}</text>`; });
+  s += `<polyline fill="none" stroke="#38bdf8" stroke-width="2" points="${valores.map((v, i) => x(i) + "," + y(v)).join(" ")}"/>`;
+  s += valores.map((v, i) => `<circle cx="${x(i)}" cy="${y(v)}" r="3" fill="#38bdf8"><title>${nombreMes(meses[i])}: $ ${millones(v)} M</title></circle>`).join("");
   $("mensual").innerHTML = s;
 }
 
-function pintarTiendas(filas) {
-  const max = Math.max(...filas.flatMap(f => [f.millones_2025, f.millones_2026]));
-  const alto = 300 / filas.length;
-  $("tiendas").innerHTML = filas.map((f, i) => {
-    const y = i * alto, w = v => v / max * 300;
-    return `<text x="150" y="${y + alto / 2 + 4}" fill="#e2e8f0" font-size="11" text-anchor="end">${esc(f.nombre.replace("Andina ", ""))}</text>
-      <rect x="158" y="${y + 4}" width="${w(f.millones_2025)}" height="${alto / 2 - 5}" fill="#64748b"/>
-      <rect x="158" y="${y + alto / 2}" width="${w(f.millones_2026)}" height="${alto / 2 - 5}" fill="#38bdf8"/>
-      <text x="${164 + w(f.millones_2026)}" y="${y + alto - 7}" fill="#94a3b8" font-size="10">${f.variacion_pct > 0 ? "+" : ""}${num(f.variacion_pct, 1)} %</text>`;
-  }).join("");
+function columnasComparadas(antes, ahora) {
+  const W = 1120, H = 260, m = {l:44, r:8, t:10, b:24};
+  const max = Math.max(1, ...antes, ...ahora);
+  const y = v => H - m.b - v / max * (H - m.t - m.b);
+  const g = (W - m.l - m.r) / 11;
+  let s = ejeY(W, m, y, max);   // un solo eje para los dos años
+  for (let i = 0; i < 11; i++) {
+    const x = m.l + i * g + g / 2;
+    s += `<rect x="${x - 26}" y="${y(antes[i])}" width="25" height="${H - m.b - y(antes[i])}" rx="3" fill="#64748b"><title>${MESES[i]} 2025: $ ${millones(antes[i])} M</title></rect>` +
+      `<rect x="${x + 1}" y="${y(ahora[i])}" width="25" height="${H - m.b - y(ahora[i])}" rx="3" fill="#38bdf8"><title>${MESES[i]} 2026: $ ${millones(ahora[i])} M</title></rect>` +
+      `<text x="${x}" y="${H - 6}" fill="#94a3b8" font-size="11" text-anchor="middle">${MESES[i]}</text>`;
+  }
+  $("comparaMes").innerHTML = s;
+}
+
+// Fila de ventas: [mes, tienda, canal, producto, unidades, ventas, margen]
+function pintarSeguimiento() {
+  const d = +$("desde").value, h = +$("hasta").value, t = $("tienda").value;
+  const pasa = f => f[0] >= d && f[0] <= h && (t === "" || f[1] === +t);
+  const filas = D.ventas.filter(pasa), docs = D.documentos.filter(pasa);
+  const ventas = suma(filas, 5), canalTienda = D.canales.indexOf("Tienda física");
+  const ticket = enTienda => {
+    const es = f => (f[2] === canalTienda) === enTienda;
+    const n = suma(docs.filter(es), 3);
+    return n ? "$ " + num(suma(filas.filter(es), 5) / n) : "—";
+  };
+  tarjetas("kpis", [
+    ["Ventas netas (COP)", ventas >= 1e9 ? "$ " + num(ventas / 1e9, 1) + " mil M" : "$ " + millones(ventas) + " M"],
+    ["Unidades vendidas", num(suma(filas, 4))],
+    ["Margen estimado", ventas ? num(100 * suma(filas, 6) / ventas, 2) + " %" : "—"],
+    ["Ticket en tienda (por línea)", ticket(true)],
+    ["Ticket online (por orden)", ticket(false)],
+  ]);
+
+  const porMes = agrupar(filas, f => f[0], 5);
+  const meses = D.meses.slice(d, h + 1);
+  lineaMensual(meses, meses.map((_, i) => porMes.get(d + i) || 0));
+
+  const orden = (mapa, nombre) => [...mapa].map(([k, valor]) => ({nombre:nombre(k), valor})).sort((a, b) => b.valor - a.valor);
+  barras("porTienda", orden(agrupar(filas, f => f[1], 5), k => corto(D.tiendas[k])), millones);
+  const canal = orden(agrupar(filas, f => f[2], 5), k => D.canales[k]);
+  canal.forEach(c => c.etiqueta = `${millones(c.valor)} (${num(100 * c.valor / ventas, 1)} %)`);
+  barras("porCanal", canal, millones);
+  barras("porCategoria", orden(agrupar(filas, f => D.productos[f[3]][1], 5), k => k), millones);
+  barras("porProducto", orden(agrupar(filas, f => D.productos[f[3]][0], 4), k => k), v => num(v));
+}
+
+function pintarComparacion() {
+  const t = $("tienda").value;
+  // Siempre ene-nov de ambos años: los datos terminan en noviembre de 2026.
+  const anio = a => D.ventas.filter(f => D.meses[f[0]].startsWith(a) && +D.meses[f[0]].slice(5) <= 11 && (t === "" || f[1] === +t));
+  const antes = anio("2025"), ahora = anio("2026");
+  const v1 = suma(antes, 5), v2 = suma(ahora, 5);
+  tarjetas("kpis2", [
+    ["Ventas 2025 (ene-nov)", "$ " + num(v1 / 1e9, 1) + " mil M"],
+    ["Ventas 2026 (ene-nov)", "$ " + num(v2 / 1e9, 1) + " mil M"],
+    ["Variación", v1 ? pct(100 * (v2 / v1 - 1), 2) : "—"],
+    ["Margen estimado 2026", v2 ? num(100 * suma(ahora, 6) / v2, 2) + " %" : "—"],
+  ]);
+  const porMes = filas => {
+    const g = agrupar(filas, f => +D.meses[f[0]].slice(5), 5);
+    return Array.from({length:11}, (_, i) => g.get(i + 1) || 0);
+  };
+  columnasComparadas(porMes(antes), porMes(ahora));
+
+  const pares = (clave, nombre) => {
+    const a = agrupar(antes, clave, 5), b = agrupar(ahora, clave, 5);
+    return [...b].map(([k, valor]) => ({nombre:nombre(k), antes:a.get(k) || 0, valor,
+      etiqueta:`${millones(valor)}  ${a.get(k) ? pct(100 * (valor / a.get(k) - 1)) : ""}`})).sort((x, y) => y.valor - x.valor);
+  };
+  barras("comparaTienda", pares(f => f[1], k => corto(D.tiendas[k]) + (D.tiendas[k].includes("Pereira") ? " *" : "")), millones);
+  barras("comparaCategoria", pares(f => D.productos[f[3]][1], k => k), millones);
+
+  const unidades = agrupar(ahora, f => f[1] + "|" + f[3], 4), lider = new Map();
+  for (const [k, u] of unidades) {
+    const [ti, pr] = k.split("|").map(Number);
+    if (!lider.has(ti) || u > lider.get(ti).u) lider.set(ti, {pr, u});
+  }
+  $("lider").innerHTML = tabla([...lider].sort((a, b) => b[1].u - a[1].u).map(([ti, x]) =>
+    ({Tienda:corto(D.tiendas[ti]), Producto:D.productos[x.pr][0], Categoría:D.productos[x.pr][1], Unidades:x.u})));
+}
+
+function pintarTablero() {
+  const comparando = !$("pag2").hidden;
+  $("desde").disabled = $("hasta").disabled = comparando;
+  const d = +$("desde").value, h = +$("hasta").value;
+  $("nota").textContent = comparando
+    ? "Comparación fija de enero a noviembre de ambos años; solo aplica el filtro de tienda. * Pereira abrió en febrero de 2025: su variación no es comparable."
+    : d > h ? "El mes «Desde» es posterior al mes «Hasta»: no hay datos que mostrar."
+    : `Periodo: ${nombreMes(D.meses[d])} a ${nombreMes(D.meses[h])}. Ventas netas: las órdenes canceladas cuentan como 0.`;
+  comparando ? pintarComparacion() : pintarSeguimiento();
+}
+
+function iniciarTablero(datos) {
+  D = datos;
+  const opciones = D.meses.map((m, i) => `<option value="${i}">${nombreMes(m)}</option>`).join("");
+  $("desde").innerHTML = $("hasta").innerHTML = opciones;
+  $("hasta").value = D.meses.length - 1;
+  $("tienda").innerHTML = '<option value="">Todas las tiendas</option>' + D.tiendas.map((t, i) => `<option value="${i}">${esc(corto(t))}</option>`).join("");
+  ["desde", "hasta", "tienda"].forEach(id => { $(id).disabled = false; $(id).onchange = pintarTablero; });
+  for (const [tab, pag] of [["tab1", "pag1"], ["tab2", "pag2"]]) $(tab).onclick = () => {
+    for (const [o, p] of [["tab1", "pag1"], ["tab2", "pag2"]]) { $(o).setAttribute("aria-selected", o === tab); $(p).hidden = p !== pag; }
+    pintarTablero();
+  };
+  pintarTablero();
 }
 
 function tabla(filas) {
@@ -182,8 +345,8 @@ $("btnPreg").onclick = preguntar;
 $("pregunta").onkeydown = ev => { if (ev.key === "Enter") preguntar(); };
 $("btnRes").onclick = resumir;
 
-api("api/tablero").then(r => { pintarKpis(r.kpis); pintarMensual(r.mensual); pintarTiendas(r.tiendas); })
-  .catch(e => $("kpis").innerHTML = `<div class="card kpi"><span>Error: ${esc(e.message)}</span></div>`);
+api("api/tablero").then(iniciarTablero)
+  .catch(e => $("nota").textContent = "Error: " + e.message);
 api("api/ultimo_informe").then(r => $("informe").innerHTML = r.nombre ? md(r.texto) + `<p class="meta">${esc(r.nombre)}</p>` : '<p class="meta">Aún no hay informes.</p>')
   .catch(e => $("informe").innerHTML = `<p class="meta">Error: ${esc(e.message)}</p>`);
 </script>

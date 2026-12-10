@@ -24,8 +24,7 @@ flowchart LR
   F[CSV y JSON] --> GCS[(Cloud Storage<br/>crudos y rechazados)]
   GCS --> DF[Dataflow<br/>Apache Beam]
   DF --> BQ[(BigQuery<br/>tablas y vistas)]
-  BQ --> LS[Looker Studio]
-  BQ --> APP[Cloud Run<br/>asistente de IA]
+  BQ --> APP[Cloud Run<br/>tablero y asistente de IA]
   APP <--> G[Vertex AI<br/>Gemini 3.8 Flash]
   SCH[Cloud Scheduler<br/>lunes 7:00] --> PS[Pub/Sub] --> APP
   APP --> INF[(Cloud Storage<br/>informes)]
@@ -42,9 +41,8 @@ Transversal: Cloud IAM (una cuenta de servicio por función, sin claves) y Cloud
 | Almacenamiento | Cloud Storage | Archivos crudos, rechazados e informes; pasa a Nearline a los 30 días |
 | Procesamiento | Dataflow (Apache Beam) | Valida, repara, deduplica y carga por lotes |
 | Datos | BigQuery | Hechos particionados, dimensiones y vistas de indicadores |
-| Visualización | Looker Studio | Tablero gerencial de dos páginas ([cómo recrearlo](HANDOFF.md#8-dashboard-en-looker-studio-cómo-recrearlo)) |
 | IA generativa | Vertex AI (Gemini 3.8 Flash) | Redacta resúmenes y convierte preguntas en SQL |
-| Aplicación y API | Cloud Run | Asistente web privado con HTTPS y control de acceso |
+| Visualización, aplicación y API | Cloud Run | Tablero gerencial de dos páginas y asistente web, privados, con HTTPS y control de acceso |
 | Mensajería | Pub/Sub | Desacopla el horario de la generación del informe |
 | Automatización | Cloud Scheduler | Dispara el informe cada lunes |
 | DevOps | Cloud Build y Artifact Registry | Cargan datos, lanzan Dataflow y construyen el contenedor |
@@ -161,8 +159,8 @@ Se prueban sin pasar por el modelo con [pruebas/probar_barreras.py](pruebas/prob
 |---|---|
 | Procesar el lote de 1 GB en menos de 15 minutos | 12 min 56 s en Dataflow |
 | Al menos 98 % de registros de venta válidos | 99,4 % |
-| Consultas del tablero con menos de 1 GB | entre 178 y 255 MB |
-| Consultas del tablero en menos de 5 segundos | entre 0,7 y 1,2 s |
+| Consultas del tablero con menos de 1 GB | 356 y 357 MB |
+| Consultas del tablero en menos de 5 segundos | entre 0,9 y 1,4 s |
 
 Cifras de control: **5.615.393** filas en `vw_ventas_detalle`, **194.237.880.900 COP** de ventas netas, 18.807.541
 unidades, margen estimado 24,38 %.
@@ -269,6 +267,6 @@ Detalle técnico del modelo de datos, reglas de limpieza y tablero: [HANDOFF.md]
 ## Pendiente
 
 - Memoria escrita con la plantilla del curso.
-- Recrear el tablero de Looker Studio sobre este despliegue.
+- Desplegar a Cloud Run el tablero nuevo, que reemplaza al de Looker Studio.
 
 *Todo es ficticio: cadena, tiendas y clientes. No hay datos personales reales.*
